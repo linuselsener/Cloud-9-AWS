@@ -1,174 +1,473 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tic Tac Toe</title>
+    <title>Regina Maris – Tracking Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-sA+e2tuZUZP2t2GLmUF9g7RNPzH7HFs2pruVQ+4b80A=" crossorigin=""/>
     <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #f3f4f6;
+            --card: #ffffffcc;
+            --accent: #1565c0;
+            --text: #111827;
+            --muted: #4b5563;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            background: linear-gradient(135deg, #0d1b2a, #1b263b 30%, #415a77 80%);
+            color: var(--text);
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            height: 100vh;
+        }
+
+        header {
+            padding: 1.8rem 4vw 1rem;
+            background: rgba(17, 24, 39, 0.75);
+            color: #f9fafb;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.35);
+        }
+
+        header h1 {
             margin: 0;
+            font-size: clamp(1.8rem, 3vw, 2.6rem);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
         }
 
-        .board {
+        header p {
+            margin: 0.35rem 0 0;
+            color: rgba(226, 232, 240, 0.85);
+        }
+
+        main {
+            flex: 1;
             display: grid;
-            grid-template-columns: repeat(3, 100px);
-            grid-gap: 5px;
+            gap: 1.5rem;
+            padding: 1.5rem 4vw 2.5rem;
+            grid-template-columns: minmax(300px, 2.2fr) minmax(280px, 1fr);
         }
 
-        .cell {
-            width: 100px;
-            height: 100px;
-            border: 2px solid #000;
+        #map {
+            width: 100%;
+            height: clamp(420px, 60vh, 720px);
+            border-radius: 18px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .panel {
+            background: var(--card);
+            border-radius: 18px;
+            padding: 1.5rem;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
+            gap: 1.3rem;
+            box-shadow: 0 24px 40px rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(16px);
+        }
+
+        .panel h2 {
+            margin: 0;
+            font-size: 1.3rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+        }
+
+        .status-card {
+            background: rgba(21, 101, 192, 0.08);
+            border-radius: 14px;
+            padding: 1rem;
+            border: 1px solid rgba(21, 101, 192, 0.2);
+        }
+
+        .status-card span.label {
+            display: block;
+            font-size: 0.75rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 0.4rem;
+        }
+
+        .status-card strong {
+            font-size: 1.15rem;
+            display: block;
+        }
+
+        .legend {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+        }
+
+        .legend span {
+            display: inline-flex;
             align-items: center;
-            font-size: 24px;
-            cursor: pointer;
+            gap: 0.35rem;
         }
 
-        .cell:hover {
-            background-color: #eee;
+        .legend i {
+            display: inline-block;
+            width: 18px;
+            height: 10px;
+            border-radius: 999px;
         }
 
-        #restartButton {
-            margin-top: 20px;
-            padding: 10px;
-            font-size: 16px;
-            cursor: pointer;
+        .timeline {
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.05);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            padding: 1rem;
+            max-height: 240px;
+            overflow-y: auto;
         }
 
-        #score {
-            margin-top: 20px;
-            font-size: 18px;
+        .timeline-item + .timeline-item {
+            margin-top: 0.75rem;
+            border-top: 1px dashed rgba(148, 163, 184, 0.3);
+            padding-top: 0.75rem;
         }
 
-        #playerNames {
-            margin-top: 20px;
+        .timeline-item time {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--muted);
+            letter-spacing: 0.05em;
+        }
+
+        .timeline-item p {
+            margin: 0.4rem 0 0;
+        }
+
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem;
+        }
+
+        .weather-card {
+            border-radius: 14px;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.05);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+        }
+
+        .weather-card h3 {
+            margin: 0 0 0.2rem;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+        }
+
+        .weather-card strong {
+            font-size: 1.25rem;
+        }
+
+        footer {
+            padding: 1rem 4vw 2rem;
+            text-align: center;
+            font-size: 0.8rem;
+            color: rgba(226, 232, 240, 0.7);
+        }
+
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+
+            #map {
+                height: 420px;
+            }
         }
     </style>
 </head>
 <body>
+<header>
+    <h1>Regina Maris – Positionsverfolgung</h1>
+    <p>Abfahrt Amsterdam • Route seit 18. Oktober 2025 • Live-Status, Geschwindigkeit &amp; Wetterlagen</p>
+</header>
 
-<div id="playerNames">
-    <label for="playerXName">Player X Name: </label>
-    <input type="text" id="playerXName" placeholder="Enter name for Player X">
-    <br>
-    <label for="playerOName">Player O Name: </label>
-    <input type="text" id="playerOName" placeholder="Enter name for Player O">
-</div>
+<main>
+    <div id="map"></div>
 
-<div class="board" id="board">
-    <div class="cell" data-index="0"></div>
-    <div class="cell" data-index="1"></div>
-    <div class="cell" data-index="2"></div>
-    <div class="cell" data-index="3"></div>
-    <div class="cell" data-index="4"></div>
-    <div class="cell" data-index="5"></div>
-    <div class="cell" data-index="6"></div>
-    <div class="cell" data-index="7"></div>
-    <div class="cell" data-index="8"></div>
-</div>
+    <aside class="panel" aria-label="Statusübersicht">
+        <section>
+            <h2>Aktueller Schiffszustand</h2>
+            <div class="status-grid" id="statusGrid"></div>
+        </section>
 
-<button id="restartButton" onclick="restartGame()">Restart</button>
+        <section>
+            <h2>Routen-Highlights</h2>
+            <div class="timeline" id="timeline"></div>
+        </section>
 
-<div id="score">
-    <p><span id="playerXSpan">Player X</span>: <span id="playerXScore">0</span></p>
-    <p><span id="playerOSpan">Player O</span>: <span id="playerOScore">0</span></p>
-</div>
+        <section>
+            <h2>Wetterlage (letzte Meldung)</h2>
+            <div class="weather-grid" id="weatherGrid"></div>
+        </section>
 
+        <section>
+            <h2>Geschwindigkeitslegende</h2>
+            <div class="legend">
+                <span><i style="background:#2dd4bf"></i> &lt; 8 kn</span>
+                <span><i style="background:#60a5fa"></i> 8 – 11 kn</span>
+                <span><i style="background:#fb923c"></i> 11 – 14 kn</span>
+                <span><i style="background:#f87171"></i> &gt; 14 kn</span>
+            </div>
+        </section>
+    </aside>
+</main>
+
+<footer>
+    Daten simuliert für Demonstrationszwecke – automatisierte Aktualisierung alle 5 Minuten geplant.
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-SmSRNn9wG7G2fE5L1wG2RlvWNpiY03LzPZpQJsmX0I8=" crossorigin=""></script>
 <script>
-    const board = document.getElementById('board');
-    const cells = document.querySelectorAll('.cell');
-    const restartButton = document.getElementById('restartButton');
-    const playerXNameInput = document.getElementById('playerXName');
-    const playerONameInput = document.getElementById('playerOName');
-    const playerXSpan = document.getElementById('playerXSpan');
-    const playerOSpan = document.getElementById('playerOSpan');
-    const playerXScoreElement = document.getElementById('playerXScore');
-    const playerOScoreElement = document.getElementById('playerOScore');
+    const routePoints = [
+        {
+            lat: 52.3791,
+            lng: 4.8983,
+            timestamp: "2025-10-18T05:40:00Z",
+            speedKmh: 8,
+            propulsion: "motor",
+            status: "Ablegen im NDSM-Hafen, technische Checks abgeschlossen.",
+            weather: { waterTemp: 14, airTemp: 11, windKts: 6, windDir: "SSE", waveHeight: 0.4, pressure: 1018 }
+        },
+        {
+            lat: 52.424,
+            lng: 4.845,
+            timestamp: "2025-10-18T07:05:00Z",
+            speedKmh: 13,
+            propulsion: "motor",
+            status: "Noordzeekanaal, Schleusung IJmuiden eingeleitet.",
+            weather: { waterTemp: 13.7, airTemp: 10.5, windKts: 8, windDir: "S", waveHeight: 0.6, pressure: 1017 }
+        },
+        {
+            lat: 52.462,
+            lng: 4.54,
+            timestamp: "2025-10-18T09:20:00Z",
+            speedKmh: 18,
+            propulsion: "motor",
+            status: "Ausfahrt Nordsee, Maschinenlauf auf 65%.",
+            weather: { waterTemp: 13.2, airTemp: 10, windKts: 12, windDir: "SSW", waveHeight: 0.8, pressure: 1016 }
+        },
+        {
+            lat: 52.6,
+            lng: 3.9,
+            timestamp: "2025-10-18T14:10:00Z",
+            speedKmh: 16,
+            propulsion: "hybrid",
+            status: "Segel gesetzt, Maschinenleistung reduziert auf 20%.",
+            weather: { waterTemp: 13, airTemp: 9, windKts: 16, windDir: "SW", waveHeight: 1.2, pressure: 1014 }
+        },
+        {
+            lat: 53.2,
+            lng: 3.1,
+            timestamp: "2025-10-19T09:45:00Z",
+            speedKmh: 21,
+            propulsion: "sail",
+            status: "Trainingstörns westlich der Westfriesischen Inseln.",
+            weather: { waterTemp: 12.6, airTemp: 8.2, windKts: 19, windDir: "WSW", waveHeight: 1.6, pressure: 1012 }
+        },
+        {
+            lat: 53.45,
+            lng: 4.25,
+            timestamp: "2025-10-19T16:30:00Z",
+            speedKmh: 24,
+            propulsion: "sail",
+            status: "Regatta-ähnliche Manöver, Topspeed erreicht.",
+            weather: { waterTemp: 12.1, airTemp: 7.5, windKts: 22, windDir: "W", waveHeight: 1.9, pressure: 1010 }
+        },
+        {
+            lat: 53.02,
+            lng: 5.05,
+            timestamp: "2025-10-20T12:15:00Z",
+            speedKmh: 14,
+            propulsion: "sail",
+            status: "Rückweg Richtung Zuiderzee, unter Volllattensegeln.",
+            weather: { waterTemp: 12, airTemp: 8.8, windKts: 15, windDir: "WNW", waveHeight: 1.2, pressure: 1011 }
+        },
+        {
+            lat: 52.9,
+            lng: 5.45,
+            timestamp: "2025-10-20T18:50:00Z",
+            speedKmh: 11,
+            propulsion: "sail",
+            status: "Passage durch Abschlussdeich, Motor standby.",
+            weather: { waterTemp: 11.8, airTemp: 8.9, windKts: 13, windDir: "W", waveHeight: 0.6, pressure: 1013 }
+        },
+        {
+            lat: 53.1,
+            lng: 5.8,
+            timestamp: "2025-10-21T07:30:00Z",
+            speedKmh: 9,
+            propulsion: "motor",
+            status: "Schutzfahrt in der Waddenzee, Maschinenbetrieb für Manöver.",
+            weather: { waterTemp: 11.4, airTemp: 7.6, windKts: 9, windDir: "WNW", waveHeight: 0.4, pressure: 1016 }
+        },
+        {
+            lat: 53.3,
+            lng: 6.2,
+            timestamp: "2025-10-21T18:10:00Z",
+            speedKmh: 12,
+            propulsion: "motor",
+            status: "Aktuelle Position nahe Borkum Reede, Ankerbereitschaft.",
+            weather: { waterTemp: 11.2, airTemp: 7.3, windKts: 11, windDir: "NW", waveHeight: 0.9, pressure: 1018 }
+        }
+    ];
 
-    let currentPlayer = 'X';
-    let gameBoard = ['', '', '', '', '', '', '', '', ''];
-    let gameActive = true;
-    let playerXScore = 0;
-    let playerOScore = 0;
+    const map = L.map('map', {
+        zoomControl: false
+    }).setView([52.9, 4.8], 7);
 
-    setPlayerNames();
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> | &copy; CARTO',
+        maxZoom: 19
+    }).addTo(map);
 
-    cells.forEach(cell => {
-        cell.addEventListener('click', () => makeMove(cell.dataset.index));
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    const getSpeedColor = (kmh) => {
+        const knots = kmh / 1.852;
+        if (knots < 8) return '#2dd4bf';
+        if (knots < 11) return '#60a5fa';
+        if (knots < 14) return '#fb923c';
+        return '#f87171';
+    };
+
+    const polylineGroup = L.layerGroup().addTo(map);
+
+    for (let i = 0; i < routePoints.length - 1; i++) {
+        const current = routePoints[i];
+        const next = routePoints[i + 1];
+        const avgSpeed = (current.speedKmh + next.speedKmh) / 2;
+
+        L.polyline([
+            [current.lat, current.lng],
+            [next.lat, next.lng]
+        ], {
+            color: getSpeedColor(avgSpeed),
+            weight: 6,
+            opacity: 0.9,
+            lineJoin: 'round'
+        }).addTo(polylineGroup);
+    }
+
+    const startMarker = L.circleMarker([routePoints[0].lat, routePoints[0].lng], {
+        radius: 7,
+        color: '#22d3ee',
+        fillColor: '#67e8f9',
+        fillOpacity: 0.9,
+        weight: 2
+    }).addTo(map);
+    startMarker.bindPopup('<strong>Start</strong><br>Amsterdam (18.10.2025 05:40 UTC)');
+
+    const latestPoint = routePoints[routePoints.length - 1];
+    const latestMarker = L.marker([latestPoint.lat, latestPoint.lng], {
+        icon: L.divIcon({
+            html: '<div style="background:#f97316;color:#fff;padding:6px 10px;border-radius:999px;font-size:0.75rem;box-shadow:0 10px 18px rgba(0,0,0,0.3);">Regina Maris</div>',
+            className: 'latest-marker'
+        })
+    }).addTo(map);
+
+    latestMarker.bindPopup(`
+        <strong>Letztes Update</strong><br>
+        ${new Date(latestPoint.timestamp).toLocaleString('de-DE', { timeZone: 'UTC' })} UTC<br>
+        Geschwindigkeit: ${latestPoint.speedKmh.toFixed(1)} km/h (${(latestPoint.speedKmh / 1.852).toFixed(1)} kn)<br>
+        Status: ${latestPoint.status}
+    `);
+
+    map.fitBounds(polylineGroup.getBounds(), { padding: [40, 40] });
+
+    const statusGrid = document.getElementById('statusGrid');
+    const knots = latestPoint.speedKmh / 1.852;
+    const propulsionMap = {
+        sail: 'Segel',
+        motor: 'Motor',
+        hybrid: 'Hybrid (Segel + Motor)'
+    };
+
+    const distanceKm = routePoints.reduce((acc, point, index) => {
+        if (index === 0) return 0;
+        const prev = routePoints[index - 1];
+        const R = 6371;
+        const toRad = (v) => v * Math.PI / 180;
+        const dLat = toRad(point.lat - prev.lat);
+        const dLng = toRad(point.lng - prev.lng);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(prev.lat)) * Math.cos(toRad(point.lat)) * Math.sin(dLng / 2) ** 2;
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return acc + R * c;
+    }, 0);
+
+    const statusCards = [
+        { label: 'Letzte Meldung', value: new Date(latestPoint.timestamp).toLocaleString('de-DE', { timeZone: 'UTC' }) + ' UTC' },
+        { label: 'Aktuelle Geschwindigkeit', value: `${latestPoint.speedKmh.toFixed(1)} km/h` },
+        { label: 'Geschwindigkeit (kn)', value: `${knots.toFixed(1)} kn` },
+        { label: 'Antrieb', value: propulsionMap[latestPoint.propulsion] },
+        { label: 'Status', value: latestPoint.status },
+        { label: 'Gesamtdistanz', value: `${distanceKm.toFixed(1)} km` }
+    ];
+
+    statusCards.forEach(({ label, value }) => {
+        const card = document.createElement('div');
+        card.className = 'status-card';
+        card.innerHTML = `<span class="label">${label}</span><strong>${value}</strong>`;
+        statusGrid.appendChild(card);
     });
 
-    restartButton.addEventListener('click', restartGame);
+    const timeline = document.getElementById('timeline');
+    routePoints.slice().reverse().forEach((point) => {
+        const item = document.createElement('div');
+        item.className = 'timeline-item';
+        const timestamp = new Date(point.timestamp).toLocaleString('de-DE', { timeZone: 'UTC' });
+        item.innerHTML = `<time>${timestamp} UTC</time><p>${point.status}</p>`;
+        timeline.appendChild(item);
+    });
 
-    function makeMove(index) {
-        if (!gameActive || gameBoard[index] !== '') return;
+    const weatherGrid = document.getElementById('weatherGrid');
+    const latestWeather = latestPoint.weather;
 
-        gameBoard[index] = currentPlayer;
-        updateBoard();
-        checkWinner();
-        togglePlayer();
-    }
+    const weatherCards = [
+        { label: 'Wassertemperatur', value: `${latestWeather.waterTemp.toFixed(1)} °C` },
+        { label: 'Lufttemperatur', value: `${latestWeather.airTemp.toFixed(1)} °C` },
+        { label: 'Wind', value: `${latestWeather.windKts} kn (${(latestWeather.windKts * 1.852).toFixed(1)} km/h) ${latestWeather.windDir}` },
+        { label: 'Wellenhöhe', value: `${latestWeather.waveHeight.toFixed(1)} m` },
+        { label: 'Luftdruck', value: `${latestWeather.pressure} hPa` }
+    ];
 
-    function updateBoard() {
-        cells.forEach((cell, index) => {
-            cell.textContent = gameBoard[index];
-        });
-    }
+    weatherCards.forEach(({ label, value }) => {
+        const card = document.createElement('div');
+        card.className = 'weather-card';
+        card.innerHTML = `<h3>${label}</h3><strong>${value}</strong>`;
+        weatherGrid.appendChild(card);
+    });
 
-    function checkWinner() {
-        const winPatterns = [
-            [0, 1, 2], [3, 4, 5], [6, 7, 8],
-            [0, 3, 6], [1, 4, 7], [2, 5, 8],
-            [0, 4, 8], [2, 4, 6]
-        ];
-
-        for (const pattern of winPatterns) {
-            const [a, b, c] = pattern;
-            if (gameBoard[a] && gameBoard[a] === gameBoard[b] && gameBoard[a] === gameBoard[c]) {
-                alert(`${getPlayerName(currentPlayer)} wins!`);
-                updateScore();
-                gameActive = false;
-                break;
-            }
-        }
-    }
-
-    function togglePlayer() {
-        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
-    }
-
-    function restartGame() {
-        gameBoard = ['', '', '', '', '', '', '', '', ''];
-        gameActive = true;
-        updateBoard();
-    }
-
-    function updateScore() {
-        if (currentPlayer === 'X') {
-            playerXScore++;
-            playerXScoreElement.textContent = playerXScore;
-        } else {
-            playerOScore++;
-            playerOScoreElement.textContent = playerOScore;
-        }
-    }
-
-    function setPlayerNames() {
-        const playerXName = prompt("Enter name for Player X:");
-        const playerOName = prompt("Enter name for Player O:");
-
-        playerXSpan.textContent = playerXName;
-        playerOSpan.textContent = playerOName;
-    }
-
-    function getPlayerName(player) {
-        return player === 'X' ? playerXSpan.textContent : playerOSpan.textContent;
-    }
+    const liveNotice = document.createElement('p');
+    liveNotice.style.fontSize = '0.8rem';
+    liveNotice.style.color = 'var(--muted)';
+    liveNotice.textContent = 'Nächste Satellitenübermittlung geplant: ' + new Date(Date.parse(latestPoint.timestamp) + 1000 * 60 * 30).toLocaleString('de-DE', { timeZone: 'UTC' }) + ' UTC';
+    document.querySelector('.panel').appendChild(liveNotice);
 </script>
 </body>
 </html>
